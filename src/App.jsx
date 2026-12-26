@@ -16,7 +16,7 @@ function Protegida({ children, admin = false }) {
 function RotaLogin() {
   const { user, profile } = useAuth();
   if (user && profile) {
-    return <Navigate to={profile.papel === "admin" ? "/admin" : "/professor"} replace />;
+    return <Navigate to="/professor" replace />;
   }
   return <Login />;
 }

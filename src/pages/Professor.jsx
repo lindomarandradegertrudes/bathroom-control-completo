@@ -75,6 +75,7 @@ export default function Professor() {
     <div className="app-container">
       <BarraSuperior titulo={turma ? `Turma ${turma}` : "Selecione a turma"} subtitulo={profile?.nome || ""} ao_vivo>
         <Link to="/painel" className="btn-nav">Painel geral</Link>
+        {profile?.papel === "admin" && <Link to="/admin" className="btn-nav">Administração</Link>}
         <button className="btn-nav" onClick={logout}>Sair</button>
       </BarraSuperior>
 

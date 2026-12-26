@@ -6,6 +6,8 @@ Administradores e professores podem ler alunos, inclusive isenções e motivos m
 
 O cadastro de professores usa a função `cadastrarProfessor`, autorizada somente para administradores, sem trocar a sessão de quem cadastra. As funções de relatórios também verificam o papel. As regras do Firestore não restringem operações feitas pelo Admin SDK: funções e contas de serviço precisam ser protegidas separadamente.
 
+Após o login, administradores e professores acessam a tela da turma. Administradores podem abrir a administração pelo botão **Administração** e retornar à tela da turma pelo botão **Minha turma**.
+
 ## Testes locais
 
 Com as dependências instaladas, Java e Firebase CLI disponíveis, execute `npm run test:permissions` e `npm run build`. Os testes de permissões usam exclusivamente o projeto de demonstração `demo-bathroom-control` e os emuladores locais de Authentication, Firestore e Functions; não enviam e-mails. O Firebase CLI pode avisar que o segredo de e-mail não está disponível no emulador.

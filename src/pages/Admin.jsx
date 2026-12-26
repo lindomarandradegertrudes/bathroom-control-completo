@@ -84,6 +84,7 @@ export default function Admin() {
   return (
     <div className="app-container">
       <BarraSuperior titulo="Administração" subtitulo="Configurações do sistema">
+        <Link to="/professor" className="btn-nav">Minha turma</Link>
         <button className="btn-nav" onClick={logout}>Sair</button>
       </BarraSuperior>
 
