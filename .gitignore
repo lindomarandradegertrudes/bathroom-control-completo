@@ -1,2 +1,8 @@
 .vercel
 .env*.local
+.env
+node_modules
+build
+.firebase
+firebase-debug.log
+{src
