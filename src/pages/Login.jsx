@@ -1,11 +1,8 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { doc, getDoc } from "firebase/firestore";
-import { signInWithEmailAndPassword } from "firebase/auth";
-import { auth, db } from "../firebase";
+import { useAuth } from "../hooks/useAuth";
 
 export default function Login() {
-  const navigate = useNavigate();
+  const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState("");
@@ -15,11 +12,7 @@ export default function Login() {
     e.preventDefault();
     setErro(""); setCarregando(true);
     try {
-      const cred = await signInWithEmailAndPassword(auth, email, senha);
-      const snap = await getDoc(doc(db, "usuarios", cred.user.uid));
-      if (!snap.exists()) { navigate("/admin"); return; }
-      const perfil = snap.data();
-      navigate(perfil.papel === "admin" ? "/admin" : "/professor");
+      await login(email, senha);
     } catch (err) {
       setErro("E-mail ou senha incorretos. Verifique seus dados.");
     } finally { setCarregando(false); }

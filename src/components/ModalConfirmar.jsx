@@ -1,6 +1,6 @@
-export default function ModalConfirmar({ aluno, contagemHoje, ultimaHora, avisos = [], onConfirmar, onCancelar }) {
+export default function ModalConfirmar({ aluno, contagemHoje, ultimaHora, avisos = [], registrando, onConfirmar, onCancelar }) {
   return (
-    <div className="modal-overlay" onClick={onCancelar}>
+    <div className="modal-overlay" onClick={registrando ? undefined : onCancelar}>
       <div className="modal-box" onClick={e => e.stopPropagation()}>
         <h3 className="modal-titulo">Registrar saída ao banheiro</h3>
         <p className="modal-corpo">
@@ -18,10 +18,10 @@ export default function ModalConfirmar({ aluno, contagemHoje, ultimaHora, avisos
           </div>
         )}
         <div className="modal-acoes">
-          <button className="btn-nav" onClick={onCancelar}>Cancelar</button>
-          <button className="btn-primario" onClick={onConfirmar}
+          <button className="btn-nav" onClick={onCancelar} disabled={registrando}>Cancelar</button>
+          <button className="btn-primario" onClick={onConfirmar} disabled={registrando}
             style={avisos.length > 0 ? { background:"var(--vermelho)" } : {}}>
-            {avisos.length > 0 ? "Liberar mesmo assim" : "Confirmar saída"}
+            {registrando ? "Registrando..." : avisos.length > 0 ? "Liberar mesmo assim" : "Confirmar saída"}
           </button>
         </div>
       </div>

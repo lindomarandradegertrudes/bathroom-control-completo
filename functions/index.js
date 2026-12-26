@@ -2,7 +2,8 @@ const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { defineSecret } = require("firebase-functions/params");
 const { initializeApp } = require("firebase-admin/app");
-const { getFirestore, Timestamp } = require("firebase-admin/firestore");
+const { getAuth } = require("firebase-admin/auth");
+const { getFirestore, Timestamp, FieldValue } = require("firebase-admin/firestore");
 const nodemailer = require("nodemailer");
 const PDFDocument = require("pdfkit");
 
@@ -11,6 +12,95 @@ initializeApp();
 const EMAIL_REMETENTE = "lgertrudes01@gmail.com";
 const EMAIL_SENHA_APP = defineSecret("EMAIL_SENHA_APP");
 const NOME_ESCOLA = "Escola Municipal Carlos Heins Funke";
+
+async function exigirPapel(request, papeis) {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Login necessario.");
+  const perfil = await getFirestore().collection("usuarios").doc(request.auth.uid).get();
+  if (!perfil.exists || !papeis.includes(perfil.data().papel)) {
+    throw new HttpsError("permission-denied", "Usuario sem permissao para esta operacao.");
+  }
+  return perfil.data();
+}
+
+exports.cadastrarProfessor = onCall({ region: "southamerica-east1" }, async (request) => {
+  await exigirPapel(request, ["admin"]);
+  const { nome, email, senha, turmaPadrao } = request.data || {};
+  if (typeof nome !== "string" || !nome.trim() ||
+      typeof email !== "string" || !email.trim() ||
+      typeof senha !== "string" || senha.length < 6 ||
+      typeof turmaPadrao !== "string") {
+    throw new HttpsError("invalid-argument", "Informe nome, e-mail e senha com pelo menos seis caracteres.");
+  }
+
+  let usuario;
+  try {
+    usuario = await getAuth().createUser({ email: email.trim(), password: senha });
+  } catch (erro) {
+    if (erro.code === "auth/email-already-exists") {
+      throw new HttpsError("already-exists", "Este e-mail ja esta cadastrado.");
+    }
+    if (erro.code === "auth/invalid-email" || erro.code === "auth/invalid-password") {
+      throw new HttpsError("invalid-argument", "E-mail ou senha invalidos.");
+    }
+    throw erro;
+  }
+  try {
+    await getFirestore().collection("usuarios").doc(usuario.uid).set({
+      nome: nome.trim(), email: email.trim(), turmaPadrao: turmaPadrao.trim(), papel: "professor",
+    });
+  } catch (erro) {
+    try {
+      await getAuth().deleteUser(usuario.uid);
+    } catch (erroExclusao) {
+      console.error("Falha ao remover conta sem perfil apos erro de cadastro.", erroExclusao);
+    }
+    console.error("Falha ao gravar perfil do professor.", erro);
+    throw new HttpsError("internal", "Nao foi possivel concluir o cadastro. Verifique as contas antes de tentar novamente.");
+  }
+  return { sucesso: true };
+});
+
+exports.registrarSaida = onCall({ region: "southamerica-east1" }, async (request) => {
+  const perfil = await exigirPapel(request, ["admin", "professor"]);
+  const { alunoId } = request.data || {};
+  if (typeof alunoId !== "string" || !alunoId || alunoId.includes("/") || alunoId.length > 1500) {
+    throw new HttpsError("invalid-argument", "Aluno invalido.");
+  }
+  if (typeof perfil.nome !== "string" || !perfil.nome.trim()) {
+    throw new HttpsError("failed-precondition", "O perfil precisa ter um nome para registrar saidas.");
+  }
+
+  const db = getFirestore();
+  const agora = new Date();
+  const diaKey = agora.toISOString().slice(0, 10);
+  const hora = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hour12: false,
+  }).format(agora);
+  const alunoRef = db.collection("alunos").doc(alunoId);
+  const contadorRef = db.collection("contadores").doc(`${alunoId}_${diaKey}`);
+  const saidaRef = db.collection("saidas").doc();
+
+  await db.runTransaction(async (transacao) => {
+    const alunoSnap = await transacao.get(alunoRef);
+    const contadorSnap = await transacao.get(contadorRef);
+    if (!alunoSnap.exists) throw new HttpsError("not-found", "Aluno nao encontrado.");
+    const aluno = alunoSnap.data();
+    const total = contadorSnap.exists ? contadorSnap.data().total : 0;
+    if (!Number.isInteger(total) || total < 0) {
+      throw new HttpsError("failed-precondition", "Contador do aluno invalido.");
+    }
+    const dados = {
+      alunoId, nomeAluno: aluno.nome, turma: aluno.turma,
+      isencaoMedica: aluno.isencaoMedica || false,
+    };
+    transacao.set(contadorRef, { ...dados, diaKey, total: total + 1, ultimaHora: hora }, { merge: true });
+    transacao.create(saidaRef, {
+      ...dados, numero: aluno.numero, professor: perfil.nome, diaKey, hora,
+      criadoEm: FieldValue.serverTimestamp(),
+    });
+  });
+  return { sucesso: true };
+});
 
 function formatarData(date) {
   return date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -173,7 +263,7 @@ async function processarRelatorio(tipo, dataInicio, dataFim) {
 
 // ── Envio manual por e-mail ──────────────────────────────────────
 exports.enviarRelatorioManual = onCall({ region: "southamerica-east1", secrets: [EMAIL_SENHA_APP] }, async (request) => {
-  if (!request.auth) throw new HttpsError("unauthenticated", "Login necessario.");
+  await exigirPapel(request, ["admin", "professor"]);
   const { tipo, dataInicio, dataFim } = request.data;
   if (!["Semanal", "Mensal"].includes(tipo)) throw new HttpsError("invalid-argument", "Tipo invalido.");
 
@@ -194,7 +284,7 @@ exports.enviarRelatorioManual = onCall({ region: "southamerica-east1", secrets: 
 
 // ── Download direto do PDF (retorna base64) ──────────────────────
 exports.gerarPDFManual = onCall({ region: "southamerica-east1" }, async (request) => {
-  if (!request.auth) throw new HttpsError("unauthenticated", "Login necessario.");
+  await exigirPapel(request, ["admin", "professor"]);
   const { tipo, dataInicio, dataFim } = request.data;
   if (!["Semanal", "Mensal"].includes(tipo)) throw new HttpsError("invalid-argument", "Tipo invalido.");
 

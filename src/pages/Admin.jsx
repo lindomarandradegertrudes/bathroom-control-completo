@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { collection, onSnapshot, doc, setDoc, query, where } from "firebase/firestore";
-import { createUserWithEmailAndPassword } from "firebase/auth";
-import { db, auth } from "../firebase";
+import { getFunctions, httpsCallable } from "firebase/functions";
+import { db } from "../firebase";
 import { useAuth } from "../hooks/useAuth";
 import { importarDoSheets } from "../utils/importarSheets";
 import BarraSuperior from "../components/BarraSuperior";
@@ -60,8 +60,8 @@ export default function Admin() {
     const { nome, email, senha, turmaPadrao } = novoProf;
     if (!nome || !email || !senha) return alert("Preencha nome, e-mail e senha.");
     try {
-      const cred = await createUserWithEmailAndPassword(auth, email, senha);
-      await setDoc(doc(db,"usuarios",cred.user.uid), { nome, email, turmaPadrao, papel:"professor" });
+      const cadastrar = httpsCallable(getFunctions(undefined, "southamerica-east1"), "cadastrarProfessor");
+      await cadastrar({ nome, email, senha, turmaPadrao });
       setNovoProf({ nome:"", email:"", senha:"", turmaPadrao:"" });
       alert("Professor cadastrado com sucesso!");
     } catch (e) { alert("Erro: " + e.message); }

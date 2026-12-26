@@ -15,6 +15,7 @@ export default function Professor() {
   const [turma, setTurma] = useState(profile?.turmaPadrao || "");
   const [turmasDisponiveis, setTurmasDisponiveis] = useState([]);
   const [alunoSelecionado, setAlunoSelecionado] = useState(null);
+  const [registrando, setRegistrando] = useState(false);
   const [contadoresDia, setContadoresDia] = useState({});
   const [ultimasHoras, setUltimasHoras] = useState({});
   const { alunos, saidas, loading, registrarSaida } = useBanheiro(turma);
@@ -58,9 +59,16 @@ export default function Professor() {
   const avisosAluno = alunoSelecionado ? avisosLiberacao(foraEscola, alunoSelecionado) : [];
 
   async function handleConfirmar() {
-    if (!alunoSelecionado) return;
-    await registrarSaida(alunoSelecionado, profile?.nome || "Professor");
-    setAlunoSelecionado(null);
+    if (!alunoSelecionado || registrando) return;
+    setRegistrando(true);
+    try {
+      await registrarSaida(alunoSelecionado);
+      setAlunoSelecionado(null);
+    } catch (erro) {
+      alert("Não foi possível registrar a saída: " + erro.message);
+    } finally {
+      setRegistrando(false);
+    }
   }
 
   return (
@@ -131,6 +139,7 @@ export default function Professor() {
           contagemHoje={contadoresDia[alunoSelecionado.id] || 0}
           ultimaHora={ultimasHoras[alunoSelecionado.id] || null}
           avisos={avisosAluno}
+          registrando={registrando}
           onConfirmar={handleConfirmar}
           onCancelar={() => setAlunoSelecionado(null)} />
       )}

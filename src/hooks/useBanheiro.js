@@ -1,12 +1,9 @@
 import { useState, useEffect } from "react";
-import { collection, onSnapshot, addDoc, serverTimestamp, query, where, orderBy, Timestamp, getDoc, setDoc, doc } from "firebase/firestore";
+import { collection, onSnapshot, query, where, orderBy, Timestamp } from "firebase/firestore";
+import { getFunctions, httpsCallable } from "firebase/functions";
 import { db } from "../firebase";
 
 function hojeKey() { return new Date().toISOString().slice(0, 10); }
-function horaAtual() {
-  const now = new Date();
-  return now.getHours().toString().padStart(2,"0") + ":" + now.getMinutes().toString().padStart(2,"0");
-}
 
 export function useBanheiro(turmaSelecionada) {
   const [alunos, setAlunos] = useState([]);
@@ -32,23 +29,9 @@ export function useBanheiro(turmaSelecionada) {
     return unsub;
   }, []);
 
-  async function registrarSaida(aluno, professorNome) {
-    const diaKey = hojeKey();
-    const hora = horaAtual();
-    const contRef = doc(db, "contadores", `${aluno.id}_${diaKey}`);
-    const contSnap = await getDoc(contRef);
-    const atual = contSnap.exists() ? contSnap.data().total : 0;
-
-    await setDoc(contRef, {
-      alunoId: aluno.id, nomeAluno: aluno.nome, turma: aluno.turma,
-      diaKey, total: atual + 1, ultimaHora: hora, isencaoMedica: aluno.isencaoMedica || false,
-    }, { merge: true });
-
-    await addDoc(collection(db,"saidas"), {
-      alunoId: aluno.id, nomeAluno: aluno.nome, turma: aluno.turma,
-      numero: aluno.numero, isencaoMedica: aluno.isencaoMedica || false,
-      professor: professorNome, diaKey, hora, criadoEm: serverTimestamp(),
-    });
+  async function registrarSaida(aluno) {
+    const registrar = httpsCallable(getFunctions(undefined, "southamerica-east1"), "registrarSaida");
+    await registrar({ alunoId: aluno.id });
   }
 
   return { alunos, saidas, loading, registrarSaida };
