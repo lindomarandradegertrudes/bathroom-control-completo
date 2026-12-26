@@ -22,9 +22,9 @@ Desenvolvido para a **Escola Agrícola Municipal Carlos Heins Funke** (Joinville
 - ✅ Importação de turmas via **Google Sheets** (CSV público)
 - ✅ Marcação de **isenção médica** (visível para todos os professores)
 - ✅ Botões de relatório **Semanal** e **Mensal** no painel geral
-- ✅ Geração de **PDF** com gráficos de barras por turma
-- ✅ Envio automático de relatórios por **e-mail** (sexta-feira e último dia do mês)
-- ✅ **Reset automático** dos contadores à meia-noite via Cloud Function
+- ✅ Geração de **PDF** com gráficos de barras por turma, com download direto
+- ✅ Envio **manual** do relatório por **e-mail**, escolhendo o período no painel (não há mais envio automático)
+- ✅ **Reset automático** dos contadores de madrugada via Cloud Function
 - ✅ Painel administrativo com gestão de professores e isenções médicas
 
 ---
@@ -46,7 +46,7 @@ Autenticação por e-mail institucional via Firebase Auth. Sessão persistente �
 - Filtro por turma e busca por nome
 - Coluna de última saída por aluno
 - Feed de saídas em tempo real
-- Botões **📊 Semanal** e **📈 Mensal** para geração de relatórios PDF
+- Botões **📊 Semanal** e **📈 Mensal**: escolha o período e **baixe o PDF** ou **envie por e-mail** na hora
 
 ### Administração
 - **Planilha**: importar turmas do Google Sheets e configurar reset automático
@@ -64,7 +64,7 @@ Autenticação por e-mail institucional via Firebase Auth. Sessão persistente �
 | Estilo | CSS puro com variáveis (design system próprio) |
 | Autenticação | Firebase Authentication (e-mail/senha) |
 | Banco de dados | Firebase Firestore (tempo real) |
-| Funções serverless | Firebase Cloud Functions (Node.js 20) |
+| Funções serverless | Firebase Cloud Functions (Node.js 22) |
 | Geração de PDF | PDFKit |
 | Envio de e-mail | Nodemailer + Gmail |
 | Hospedagem | Vercel (frontend) |
@@ -99,7 +99,7 @@ bathroom-control/
 │   └── utils/
 │       └── importarSheets.js    ← importação do Google Sheets
 ├── functions/
-│   ├── index.js                 ← Cloud Functions (editar e-mail/senha!)
+│   ├── index.js                 ← Cloud Functions (e-mail remetente e nome da escola)
 │   └── package.json
 ├── firestore.rules              ← regras de segurança
 ├── firebase.json                ← configuração do Firebase CLI
@@ -144,15 +144,21 @@ contadores/{alunoId_diaKey}
 
 ### 2. Configurar o e-mail para relatórios
 
-Edite as 3 primeiras constantes em `functions/index.js`:
+Edite as constantes de remetente e escola em `functions/index.js`:
 
 ```js
 const EMAIL_REMETENTE = "seuemail@gmail.com";
-const EMAIL_SENHA_APP = "xxxx xxxx xxxx xxxx"; // senha de app do Google
 const NOME_ESCOLA = "Nome da Escola";
 ```
 
+A **senha de app** do Google não fica no código: ela é um segredo do Firebase (`EMAIL_SENHA_APP`).
+
+```bash
+firebase functions:secrets:set EMAIL_SENHA_APP
+```
+
 > Para gerar a senha de app: [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords)
+> Nunca coloque a senha, tokens ou arquivos `.env` no repositório.
 
 ### 3. Instalar dependências e rodar localmente
 
@@ -203,13 +209,15 @@ firebase deploy --only functions
 
 ---
 
-## ⏰ Cloud Functions agendadas
+## ⏰ Cloud Functions
 
-| Função | Agendamento | Descrição |
-|--------|-------------|-----------|
-| `resetDiario` | Todo dia às 00:00 (Brasília) | Zera os contadores do dia anterior |
-| `relatorioSemanal` | Toda sexta às 17:00 (Brasília) | Envia PDF semanal por e-mail |
-| `relatorioMensal` | Último dia do mês às 17:00 | Envia PDF mensal por e-mail |
+| Função | Tipo | Descrição |
+|--------|------|-----------|
+| `resetDiario` | Agendada, todo dia às 03:00 (Brasília) | Remove os contadores do dia anterior |
+| `gerarPDFManual` | Chamada pelo painel | Gera o PDF do período escolhido para download |
+| `enviarRelatorioManual` | Chamada pelo painel | Gera o PDF do período escolhido e envia por e-mail |
+
+Os relatórios semanal e mensal **não são mais enviados automaticamente**; use os botões do painel geral.
 
 ---
 
